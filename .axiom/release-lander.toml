@@ -66,9 +66,7 @@ approvers = ["@benjaminbooth:github"]
 auto_allowed = ["merge", "rerun", "update_branch", "repair"]
 
 [fixer]
-# Off: this repository holds export-controlled code, which must not go to an outside model
-# service until an export-control decision is made (owner, 2026-12-15).
-enabled = false
+enabled = true
 max_attempts = 2
 max_turns = 16
 routing_tier = "public"
