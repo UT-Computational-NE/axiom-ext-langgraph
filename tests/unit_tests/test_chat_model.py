@@ -11,6 +11,7 @@ public provider, and nobody would see either happen.
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -156,16 +157,36 @@ def test_tool_results_carry_their_call_id():
     assert history == [{"role": "tool", "content": "42", "tool_call_id": "call_1"}]
 
 
-def test_assistant_tool_calls_survive_the_round_trip():
+def test_assistant_tool_calls_go_back_in_the_openai_shape():
+    """The gateway passes history to an OpenAI-compatible provider as is.
+
+    A call sent back as {"id", "name", "input"} made Ollama answer HTTP 400 "invalid tool
+    call arguments" on an agent's second turn, so any tool loop failed.
+    """
     message = AIMessage(
         content="",
         tool_calls=[{"name": "lookup", "args": {"q": "x"}, "id": "call_1", "type": "tool_call"}],
     )
     _, history = _to_gateway_messages([message])
 
-    assert history[0]["tool_calls"] == [
-        {"id": "call_1", "name": "lookup", "input": {"q": "x"}}
-    ]
+    (call,) = history[0]["tool_calls"]
+    assert call == {
+        "id": "call_1",
+        "type": "function",
+        "function": {"name": "lookup", "arguments": '{"q": "x"}'},
+    }
+    # arguments is a JSON string, never a dict.
+    assert isinstance(call["function"]["arguments"], str)
+    assert json.loads(call["function"]["arguments"]) == {"q": "x"}
+
+
+def test_a_tool_call_with_no_arguments_sends_an_empty_object():
+    message = AIMessage(
+        content="", tool_calls=[{"name": "now", "args": {}, "id": "call_2", "type": "tool_call"}]
+    )
+    _, history = _to_gateway_messages([message])
+
+    assert history[0]["tool_calls"][0]["function"]["arguments"] == "{}"
 
 
 def test_an_unknown_message_type_is_carried_not_dropped():

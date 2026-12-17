@@ -27,6 +27,7 @@ model produced. So a non-success response raises
 
 from __future__ import annotations
 
+import json
 import os
 from collections.abc import Callable, Iterator, Sequence
 from typing import Any
@@ -92,11 +93,17 @@ def _to_gateway_messages(messages: Sequence[BaseMessage]) -> tuple[str, list[dic
         elif isinstance(message, AIMessage):
             entry: dict[str, Any] = {"role": "assistant", "content": message.content}
             if message.tool_calls:
+                # The OpenAI shape, which the gateway passes to the provider as is:
+                # arguments is a JSON string. {"name", "input"} made a provider refuse the
+                # agent's second turn ("invalid tool call arguments").
                 entry["tool_calls"] = [
                     {
                         "id": call.get("id", ""),
-                        "name": call.get("name", ""),
-                        "input": call.get("args", {}),
+                        "type": "function",
+                        "function": {
+                            "name": call.get("name", ""),
+                            "arguments": json.dumps(call.get("args") or {}),
+                        },
                     }
                     for call in message.tool_calls
                 ]
