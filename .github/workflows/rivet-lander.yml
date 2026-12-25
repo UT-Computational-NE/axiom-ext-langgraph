@@ -16,9 +16,16 @@ on:
     types: [created]
   pull_request_review:
     types: [submitted]
+  # Land within minutes of green: RIVET looks when CI finishes. Without this a green pull
+  # request waits for the schedule.
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
 
 concurrency:
-  group: rivet-${{ github.event_name }}-${{ github.event.pull_request.number || github.event.issue.number || github.ref }}
+  # Landing events (schedule, workflow_run, dispatch) share one queue: one run plus one
+  # pending. Pull request reports and /rivet commands stay per pull request.
+  group: rivet-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.event_name == 'issue_comment' && format('cmd-{0}', github.event.issue.number) || github.event_name == 'pull_request_review' && format('cmd-{0}', github.event.pull_request.number) || 'land' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -31,12 +38,15 @@ permissions:
 
 jobs:
   rivet:
-    # A comment or review that carries no /rivet command is ignored by the script, but a
+    # A comment or review that is neither a /rivet command nor an approval is ignored, but a
     # job that starts is billed a whole minute. Skip it here, where no runner is started.
     if: >-
-      (github.event_name != 'issue_comment' && github.event_name != 'pull_request_review') ||
+      (github.event_name != 'issue_comment' && github.event_name != 'pull_request_review' && github.event_name != 'workflow_run') ||
       contains(github.event.comment.body, '/rivet') ||
-      contains(github.event.review.body, '/rivet')
+      contains(github.event.review.body, '/rivet') ||
+      startsWith(github.event.comment.body, 'approved:') ||
+      github.event.review.state == 'approved' ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion != 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
