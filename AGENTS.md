@@ -173,3 +173,16 @@ python -m venv .venv && .venv/bin/pip install -e ".[dev]"
 ---
 
 _Copyright (c) 2026 The University of Texas at Austin and B-Tree Labs. Apache-2.0 licensed._
+
+<!-- axiom:ci-cost:begin -->
+<!-- Managed by RIVET. Write your own text outside these markers. -->
+
+## CI costs money: how to push here
+
+- Open a pull request as a draft. Mark it ready once, when it is finished.
+- Finish the change, then push once. Each push can run every check again.
+- Let the pre-push checks run, and fix what they find. Do not use `--no-verify`.
+- Read why a check failed before you run it again.
+- RIVET lands ready pull requests. Do not merge by hand, and do not update a branch only because it is behind.
+- Use the `urgent` label only for something that cannot wait for the next batch.
+<!-- axiom:ci-cost:end -->
